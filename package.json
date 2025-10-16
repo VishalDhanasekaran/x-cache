@@ -1,0 +1,16 @@
+{
+  "name": "proxy-cache",
+  "version": "1.0.0",
+  "description": "Optimizing the response with caching mechanism",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "author": "Vishal D",
+  "license": "ISC",
+  "dependencies": {
+    "commander": "^14.0.1",
+    "conf": "^15.0.2",
+    "express": "^5.1.0"
+  }
+}
