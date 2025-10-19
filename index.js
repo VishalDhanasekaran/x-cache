@@ -17,6 +17,8 @@ program.parse(process.argv);
 const options = program.opts();
 const port = options.port;
 const origin = options.origin;
+const CACHE = new Map();
+fs.readFile("./cache.json");
 
 if (!port) {
   console.log("Required Argument Missing : port <number>")
@@ -37,10 +39,38 @@ if (!isValidURL(origin)) {
   console.log(chalk.red("Error: Origin is not a Valid URL")); // Error if origin is not a valid URL
   return;
 }
+
+app.use("*", async(req, res)=>{
+  const targetURL = currentURL + req.baseUrl;
+
+  if(CACHE.has( targetURL)){
+    const cachedReponse = CACHE.get(targetURL);
+    res.setHeader("X-Cache", "HIT");
+
+    console.log("X-Cache: hit" );
+    res.status(cachedResponse.status).send(cachedReponse.body);
+    return;
+  }
+
+  try{
+    const response = await fetch(targetURL, {
+      method: req.method,
+      headers: req.headers,
+      body: req.method !== "GET" && req.method !== "HEAD"? req.body : undefined,
+    });
+
+    res.setHeader("X-Cache", "MISS");
+    console.log("X-Cache: MISS");
+    res.status(response.status).send(body);
+  }
+  catch(error){
+    console.error(error);
+    res.status(500).send("error fetching the resource");
+  }
+});
+
 if (options.port) {
   app.listen(options.port, () => {
     console.log('Proxy running on port', options.port);
   });
 }
-
-
