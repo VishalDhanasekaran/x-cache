@@ -12,6 +12,7 @@
     "commander": "^14.0.1",
     "conf": "^15.0.2",
     "express": "^5.1.0",
-    "gitmoji-cli": "^9.7.0"
+    "gitmoji-cli": "^9.7.0",
+    "url-validation-checker": "^1.0.0"
   }
 }
