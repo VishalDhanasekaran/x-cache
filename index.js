@@ -18,7 +18,20 @@ const options = program.opts();
 const port = options.port;
 const origin = options.origin;
 const CACHE = new Map();
-fs.readFile("./cache.json");
+
+fs.readFile("./cache.json", "utf-8", (err, data) => {
+  if (err) {
+    console.error("Error reading cache file:", err);
+  } else {
+    console.log("Cache loaded successfully.");
+    // Parse and store in your CACHE map
+    const cacheData = JSON.parse(data || "{}");
+    Object.entries(cacheData).forEach(([key, value]) => {
+      CACHE.set(key, value);
+    });
+  }
+});
+
 
 if (!port) {
   console.log("Required Argument Missing : port <number>")
