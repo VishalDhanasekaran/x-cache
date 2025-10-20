@@ -4,8 +4,7 @@ const { program } = require('commander');
 const conf = require('conf');
 const { isValidURL } = require('url-validation-checker');
 const fs = require('fs').promises;
-const axios = require('axios'); 
-const { log } = require('console');
+const axios = require('axios');
 const app = express();
 
 program
@@ -47,15 +46,15 @@ app.use(async (req, res) => {
   // ✅ Serve from cache if available
   if (CACHE.has(targetURL)) {
     console.log(`are u serious, is target available: ${CACHE.has(targetURL)}`);
-    
+
     const cachedResponse = CACHE.get(targetURL);
     res.setHeader("X-Cache", "HIT");
     console.log("X-Cache: HIT, Body:", cachedResponse.body);
-    
+
     return res.status(cachedResponse.status).send(cachedResponse.body);
   }
 
-  // ✅ Forward request using Axios
+  //  Forward request using Axios
   try {
     const axiosConfig = {
       method: req.method,
@@ -67,15 +66,25 @@ app.use(async (req, res) => {
 
     const response = await axios(axiosConfig);
 
-    // ✅ Store in cache
+    //  Store in cache
     CACHE.set(targetURL, {
       status: response.status,
       body: response.data,
     });
+    console.log(`After cache updated: `, CACHE);
+
+    const newCache = {
+      targetURL: {
+        status: response.status,
+        body: response.data,
+      }
+    }
 
     res.setHeader("X-Cache", "MISS");
     console.log("X-Cache: MISS");
-    console.log(`data: `, response.data)
+    console.log(`data: `, response.data);
+    await fs.writeFile("cache.json", JSON.stringify(Object.fromEntries(CACHE), null, 2));
+    console.log("Cache written to cache.json");
     res.status(response.status).send(response.data);
   } catch (error) {
     console.error("Axios Error:", error.message);
