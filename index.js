@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-
 const express = require('express');
 const { program } = require('commander');
 const conf = require('conf');
-const {isValidURL} = require('url-validation-checker');
-const fs = require('fs');
+const { isValidURL } = require('url-validation-checker');
+const fs = require('fs').promises;
+const axios = require('axios'); 
+const { log } = require('console');
 const app = express();
 
 program
@@ -14,76 +15,72 @@ program
 
 program.parse(process.argv);
 
-const options = program.opts();
-const port = options.port;
-const origin = options.origin;
+const { port, origin } = program.opts();
 const CACHE = new Map();
 
-fs.readFile("./cache.json", "utf-8", (err, data) => {
-  if (err) {
-    console.error("Error reading cache file:", err);
-  } else {
-    console.log("Cache loaded successfully.");
-    // Parse and store in your CACHE map
+if (!port) console.log("Required Argument Missing: port <number>");
+if (!origin) console.log("Required Argument Missing: origin <url>");
+if (isNaN(parseInt(port))) process.exit(console.log("Error: Port number should be a number"));
+if (!isValidURL(origin)) process.exit(console.log("Error: Origin is not a valid URL"));
+
+// Load cache file
+(async () => {
+  try {
+    const data = await fs.readFile("./cache.json", "utf-8");
     const cacheData = JSON.parse(data || "{}");
-    Object.entries(cacheData).forEach(([key, value]) => {
+    for (const [key, value] of Object.entries(cacheData)) {
       CACHE.set(key, value);
-    });
+    }
+    console.log("Cache loaded successfully");
+  } catch {
+    console.log("No existing cache file found, starting fresh");
   }
-});
+})();
 
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
-if (!port) {
-  console.log("Required Argument Missing : port <number>")
-}
+app.use(async (req, res) => {
+  const targetURL = `http://${origin}${req.originalUrl}`;
+  console.log(`This is original URL: ${req.originalUrl} and targetURL: ${targetURL}`);
 
-if (!origin) {
-  console.log("Required Argument missing : origin <url>")
-}
-
-// Ensure the port is a valid number
-if (isNaN(parseInt(port))) {
-  console.log("Error: Port number should be a Number"); // Error if port is not a number
-  return;
-}
-
-
-if (!isValidURL(origin)) {
-  console.log(chalk.red("Error: Origin is not a Valid URL")); // Error if origin is not a valid URL
-  return;
-}
-
-app.use("*", async(req, res)=>{
-  const targetURL = currentURL + req.baseUrl;
-
-  if(CACHE.has( targetURL)){
-    const cachedReponse = CACHE.get(targetURL);
+  // ✅ Serve from cache if available
+  if (CACHE.has(targetURL)) {
+    console.log(`are u serious, is target available: ${CACHE.has(targetURL)}`);
+    
+    const cachedResponse = CACHE.get(targetURL);
     res.setHeader("X-Cache", "HIT");
-
-    console.log("X-Cache: hit" );
-    res.status(cachedResponse.status).send(cachedReponse.body);
-    return;
+    console.log("X-Cache: HIT, Body:", cachedResponse.body);
+    
+    return res.status(cachedResponse.status).send(cachedResponse.body);
   }
 
-  try{
-    const response = await fetch(targetURL, {
+  // ✅ Forward request using Axios
+  try {
+    const axiosConfig = {
       method: req.method,
-      headers: req.headers,
-      body: req.method !== "GET" && req.method !== "HEAD"? req.body : undefined,
+      url: targetURL,
+      headers: { ...req.headers },
+      data: req.method !== "GET" && req.method !== "HEAD" ? req.body : undefined,
+      validateStatus: () => true, // prevent axios from throwing on non-200 responses
+    };
+
+    const response = await axios(axiosConfig);
+
+    // ✅ Store in cache
+    CACHE.set(targetURL, {
+      status: response.status,
+      body: response.data,
     });
 
     res.setHeader("X-Cache", "MISS");
     console.log("X-Cache: MISS");
-    res.status(response.status).send(body);
-  }
-  catch(error){
-    console.error(error);
-    res.status(500).send("error fetching the resource");
+    console.log(`data: `, response.data)
+    res.status(response.status).send(response.data);
+  } catch (error) {
+    console.error("Axios Error:", error.message);
+    res.status(500).send("Error fetching the resource");
   }
 });
 
-if (options.port) {
-  app.listen(options.port, () => {
-    console.log('Proxy running on port', options.port);
-  });
-}
+app.listen(port, () => console.log(`Proxy running on port ${port}`));
