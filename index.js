@@ -45,7 +45,7 @@ app.use(async (req, res) => {
 
   //  Serve from cache if available
   if (CACHE.has(targetURL)) {
-   
+
     const cachedResponse = CACHE.get(targetURL);
     res.setHeader("X-Cache", "HIT");
     console.log("X-Cache: HIT, Body:", cachedResponse.body);
@@ -70,7 +70,7 @@ app.use(async (req, res) => {
       status: response.status,
       body: response.data,
     });
-   
+
 
     const newCache = {
       targetURL: {
@@ -81,9 +81,9 @@ app.use(async (req, res) => {
 
     res.setHeader("X-Cache", "MISS");
     console.log("X-Cache: MISS");
-    
+
     await fs.writeFile("cache.json", JSON.stringify(Object.fromEntries(CACHE), null, 2));
-   
+
     res.status(response.status).send(response.data);
   } catch (error) {
     console.error("Axios Error:", error.message);
